@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(WholeRoomBoundingBoxEnlarger.Core), "WholeRoomBoundingBoxEnlarger", "1.0.8", "kasa", null)]
+[assembly: MelonInfo(typeof(WholeRoomBoundingBoxEnlarger.Core), "WholeRoomBoundingBoxEnlarger", "1.0.9", "kasa", null)]
 [assembly: MelonGame("gogh Japan", "gogh")]
 [assembly: MelonPriority(100)]
 
@@ -29,16 +29,42 @@ namespace WholeRoomBoundingBoxEnlarger
 
         private static IEnumerator DelayedModify()
         {
-            yield return new WaitForSeconds(1f);
+            yield return new WaitForSeconds(2f);
 
+            // 第一次尝试
+            bool success = TryModifyWholeRoom();
+            if (success)
+            {
+                MelonLogger.Msg("✅ WholeRoomBoundingBox modified successfully!");
+                yield break;
+            }
+
+            // 第一次失败，等待后重试
+            MelonLogger.Warning("❌ First attempt failed, retrying in 2 seconds...");
+            yield return new WaitForSeconds(2f);
+
+            // 第二次尝试
+            success = TryModifyWholeRoom();
+            if (success)
+            {
+                MelonLogger.Msg("✅ WholeRoomBoundingBox modified successfully on retry!");
+            }
+            else
+            {
+                MelonLogger.Error("❌ WholeRoomBoundingBoxEnlarger failed after retry.");
+            }
+        }
+
+        private static bool TryModifyWholeRoom()
+        {
             try
             {
                 ModifyWholeRoom();
-                MelonLogger.Msg("✅ WholeRoomBoundingBox modified successfully!");
+                return true;
             }
-            catch (Exception e)
+            catch (Exception)
             {
-                MelonLogger.Warning($"❌ WholeRoomBoundingBoxEnlarger failed: {e.Message}");
+                return false;
             }
         }
 
@@ -84,7 +110,7 @@ namespace WholeRoomBoundingBoxEnlarger
                     throw new Exception($"Missing in path: {SUB_PATH_PARTS[i]}");
             }
 
-            // Step 4: Apply scale & position (UnityExplorer 兼容写法)
+            // Step 4: Apply scale & position 
             current.SetLocalPositionAndRotation(NEW_LOCAL_POS, current.localRotation);
             current.localScale = NEW_SCALE;
 
