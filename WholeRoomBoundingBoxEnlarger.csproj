@@ -5,8 +5,8 @@
     <Nullable>disable</Nullable>
     <LangVersion>latest</LangVersion>
     <IsPackable>false</IsPackable>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <AssemblyVersion>1.1.1.0</AssemblyVersion>
+    <FileVersion>1.1.1.0</FileVersion>
     <Platforms>AnyCPU;x64</Platforms>
     <GameDirectory Condition="'$(GameDirectory)' == ''">..\gogh Focus with Your Avatar</GameDirectory>
   </PropertyGroup>

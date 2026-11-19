@@ -6,7 +6,7 @@ using MelonLoader;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-[assembly: MelonInfo(typeof(WholeRoomBoundingBoxEnlarger.Core), "WholeRoomBoundingBoxEnlarger", "1.1.0", "kasa", null)]
+[assembly: MelonInfo(typeof(WholeRoomBoundingBoxEnlarger.Core), "WholeRoomBoundingBoxEnlarger", "1.1.1", "kasa", null)]
 [assembly: MelonGame("gogh Japan", "gogh")]
 [assembly: MelonPriority(100)]
 
