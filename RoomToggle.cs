@@ -1,8 +1,8 @@
 using System;
-using Il2CppCommon.Prefabs.CommonButton;
-using Il2CppCysharp.Threading.Tasks;
+using Common.Prefabs.CommonButton;
+using Cysharp.Threading.Tasks;
 using Il2CppInterop.Runtime;
-using Il2CppTMPro;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;

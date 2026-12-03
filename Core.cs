@@ -1,19 +1,23 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Utils.Collections;
+using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.Injection;
-using MelonLoader;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.SceneManagement;
-
-[assembly: MelonInfo(typeof(WholeRoomBoundingBoxEnlarger.Core), "WholeRoomBoundingBoxEnlarger", "1.1.1", "kasa", null)]
-[assembly: MelonGame("gogh Japan", "gogh")]
-[assembly: MelonPriority(100)]
 
 namespace WholeRoomBoundingBoxEnlarger
 {
-    public class Core : MelonMod
+    [BepInPlugin("kasa.gogh.wholeroomboundingboxenlarger", "WholeRoomBoundingBoxEnlarger", "1.1.0")]
+    public class Core : BasePlugin
     {
+        internal static Core Instance;
+        internal PluginDriver Driver;
         internal const string MenuPath = "CommonCanvas/UIPartsGroup/Header/P_RoomTopRightMenuObject/Adjust/EnvrionmentGroup";
         private readonly Dictionary<int, BoundsState> bounds = new();
         private readonly Dictionary<int, RoomToggle> toggles = new();
@@ -23,32 +27,40 @@ namespace WholeRoomBoundingBoxEnlarger
         private readonly List<int> staleToggles = new();
         private readonly List<int> staleScenes = new();
         private readonly Stack<Transform> pendingTransforms = new();
-        private MelonPreferences_Category preferences;
-        private MelonPreferences_Entry<bool> enabled;
+        private ConfigEntry<bool> enabled;
         private float nextReferenceCheck;
         private bool initializationRunning;
         private bool shuttingDown;
 
-        public override void OnInitializeMelon()
+        public override void Load()
         {
+            Instance = this;
             try { ClassInjector.RegisterTypeInIl2Cpp<RoomHierarchyWatcher>(); }
             catch { }
+            try { ClassInjector.RegisterTypeInIl2Cpp<PluginDriver>(); }
+            catch { }
             RoomHierarchyWatcher.Changed = OnWatcherChanged;
-            preferences = MelonPreferences.CreateCategory("WholeRoomBoundingBoxEnlarger");
-            enabled = preferences.CreateEntry("Enabled", true, "Enlarge room bounds");
+            enabled = Config.Bind("General", "Enabled", true, "Enlarge room bounds");
+
+            var host = new GameObject("WholeRoomBoundingBoxEnlarger");
+            UnityEngine.Object.DontDestroyOnLoad(host);
+            Driver = host.AddComponent<PluginDriver>();
+
+            SceneManager.add_sceneLoaded(DelegateSupport.ConvertDelegate<UnityAction<Scene, LoadSceneMode>>((Action<Scene, LoadSceneMode>)OnSceneLoaded));
+            SceneManager.add_sceneUnloaded(DelegateSupport.ConvertDelegate<UnityAction<Scene>>((Action<Scene>)OnSceneUnloaded));
         }
 
-        public override void OnSceneWasInitialized(int buildIndex, string sceneName)
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (IsRoomScene(sceneName)) RequestInitialization();
+            if (IsRoomScene(scene.name)) RequestInitialization();
         }
 
-        public override void OnSceneWasUnloaded(int buildIndex, string sceneName)
+        private void OnSceneUnloaded(Scene scene)
         {
-            if (IsRoomScene(sceneName)) CleanupDeadObjects();
+            if (IsRoomScene(scene.name)) CleanupDeadObjects();
         }
 
-        public override void OnUpdate()
+        internal void Tick()
         {
             float now = Time.realtimeSinceStartup;
             float deltaTime = Time.unscaledDeltaTime;
@@ -87,7 +99,7 @@ namespace WholeRoomBoundingBoxEnlarger
         {
             if (shuttingDown || initializationRunning) return;
             initializationRunning = true;
-            MelonCoroutines.Start(InitializeRoomScenes());
+            Driver.StartCoroutine(InitializeRoomScenes().WrapToIl2Cpp());
         }
 
         private IEnumerator InitializeRoomScenes()
@@ -263,7 +275,7 @@ namespace WholeRoomBoundingBoxEnlarger
             {
                 enabled.Value = !enabled.Value;
                 Refresh();
-                preferences.SaveToFile(false);
+                Config.Save();
             }
             catch { }
         }
@@ -274,7 +286,7 @@ namespace WholeRoomBoundingBoxEnlarger
             foreach (var toggle in toggles.Values) toggle.Refresh(enabled.Value);
         }
 
-        public override void OnDeinitializeMelon()
+        internal void Shutdown()
         {
             shuttingDown = true;
             foreach (var state in bounds.Values) state.Apply(false);
@@ -339,6 +351,21 @@ namespace WholeRoomBoundingBoxEnlarger
                 Target.localPosition = value ? new Vector3(0f, -3f, 0f) : originalPosition;
                 applied = value;
             }
+        }
+    }
+
+    public sealed class PluginDriver : MonoBehaviour
+    {
+        public PluginDriver(IntPtr pointer) : base(pointer) { }
+
+        private void Update()
+        {
+            Core.Instance?.Tick();
+        }
+
+        private void OnApplicationQuit()
+        {
+            Core.Instance?.Shutdown();
         }
     }
 }
